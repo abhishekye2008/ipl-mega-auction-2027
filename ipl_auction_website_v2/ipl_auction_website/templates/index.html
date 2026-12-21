@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TATA IPL Live Mega Auction Arena</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+  <!-- LOGIN / TEAM SELECTION MODAL -->
+  <div id="login-overlay" class="overlay">
+    <div class="login-card">
+      <div class="brand-badge">LIVE AUTO-AUCTION</div>
+      <h1>IPL <span>AUCTION</span> ARENA</h1>
+      <p class="subtitle">Up to 10 owners • 0 initial players • ₹130 Cr Purse • 8s Timer (+4s on bid)</p>
+
+      <div class="form-group">
+        <label for="owner-name">Your Owner Name</label>
+        <input id="owner-name" type="text" placeholder="e.g. Rahul, Abhishek, Priya..." maxlength="24" />
+      </div>
+
+      <label class="grid-label">Select Your Franchise (10 Teams)</label>
+      <div id="team-select-grid" class="team-select-grid"></div>
+
+      <div class="host-toggle">
+        <label>
+          <input type="checkbox" id="as-host" />
+          <span>Join as Auctioneer (Host Manual Controls)</span>
+        </label>
+      </div>
+
+      <button id="join-btn" class="btn-primary btn-lg" disabled>Enter Auction Room</button>
+      <div id="login-error" class="error-toast"></div>
+    </div>
+  </div>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="logo-mark">IPL</div>
+      <div>
+        <div class="top-title">LIVE MEGA AUCTION</div>
+        <div class="top-sub" id="round-info">Round 1 • 0/120 Sold</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div id="auto-status-pill" class="auto-pill on">AUTO: ON</div>
+      <div id="my-team-pill" class="my-team-pill">Spectator</div>
+      <a href="/export/csv" class="btn-ghost" title="Download Auction Results CSV">Export CSV</a>
+    </div>
+  </header>
+
+  <!-- MAIN ARENA GRID -->
+  <main class="arena-layout">
+    <!-- LEFT: ALL 10 TEAMS PURSE & SQUADS -->
+    <aside class="panel teams-panel">
+      <div class="panel-header">
+        <h3>Franchises (10)</h3>
+        <span class="badge-mini">₹130 Cr</span>
+      </div>
+      <div id="teams-list" class="teams-list"></div>
+    </aside>
+
+    <!-- CENTER: LIVE AUCTION STAGE -->
+    <section class="stage-column">
+      <div class="stage-card" id="stage-card">
+        <div class="stage-top">
+          <span id="player-set" class="set-pill">WAITING TO START</span>
+          <div class="timer-ring" id="timer-ring">
+            <span id="timer-val">8</span>
+            <small>SEC</small>
+          </div>
+        </div>
+
+        <div id="stage-empty" class="stage-empty">
+          <h2>Auction Arena Ready</h2>
+          <p>Waiting for the Auctioneer to click <strong>Start Auction</strong>.</p>
+          <p class="rules-inline">Timer: 8s (+4s per bid) • Purse: ₹130 Cr • Squad: 18–25 • Max Overseas: 8</p>
+        </div>
+
+        <div id="stage-active" class="stage-active hidden">
+          <div class="player-avatar" id="player-avatar">VK</div>
+          <h2 id="player-name" class="player-name">Player Name</h2>
+          <div class="player-meta">
+            <span id="player-country">India</span>
+            <span class="dot">•</span>
+            <span id="player-role">Batter</span>
+            <span class="dot">•</span>
+            <span id="player-cap">Capped</span>
+          </div>
+
+          <div class="bid-display">
+            <div class="bid-box">
+              <span class="bid-label">BASE PRICE</span>
+              <span id="base-price" class="bid-num">₹2.00 Cr</span>
+            </div>
+            <div class="bid-box highlight">
+              <span class="bid-label">CURRENT BID</span>
+              <span id="current-bid" class="bid-num gold">₹2.00 Cr</span>
+            </div>
+            <div class="bid-box">
+              <span class="bid-label">HIGHEST BIDDER</span>
+              <span id="current-bidder" class="bid-num">—</span>
+            </div>
+          </div>
+
+          <button id="bid-btn" class="bid-button">
+            <span>RAISE PADDLE (+4s)</span>
+            <strong id="next-bid-label">₹2.00 Cr</strong>
+          </button>
+          <div id="bid-error" class="bid-error"></div>
+        </div>
+      </div>
+
+      <!-- HOST / AUCTIONEER CONTROLS -->
+      <div id="host-bar" class="host-bar hidden">
+        <span class="host-label">AUCTIONEER</span>
+        <button onclick="hostAction('start')" class="btn-ctrl green">Start / Resume</button>
+        <button onclick="hostAction('pause')" class="btn-ctrl amber">Pause</button>
+        <button id="auto-toggle-btn" onclick="hostAction('toggle_auto')" class="btn-ctrl teal">Auto: ON</button>
+        <button onclick="hostAction('sold')" class="btn-ctrl gold">Hammer (Sold/Unsold)</button>
+        <button onclick="hostAction('next')" class="btn-ctrl blue">Next Player</button>
+        <button onclick="hostAction('reauction_unsold')" class="btn-ctrl purple">Re-Auction Unsold</button>
+        <button onclick="hostAction('reset')" class="btn-ctrl red">Reset</button>
+      </div>
+
+      <!-- LIVE BID FEED -->
+      <div class="panel feed-panel">
+        <div class="panel-header">
+          <h3>Live Activity Feed</h3>
+          <span id="stats-pill" class="badge-mini">120 Left</span>
+        </div>
+        <div id="activity-log" class="activity-log"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: PLAYER POOL EXPLORER -->
+    <aside class="panel pool-panel">
+      <div class="panel-header">
+        <h3>Player Pool</h3>
+        <input id="pool-search" class="search-input" type="text" placeholder="Search player..." />
+      </div>
+      <div class="pool-filters">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="pending">Pending</button>
+        <button class="filter-btn" data-filter="sold">Sold</button>
+        <button class="filter-btn" data-filter="unsold">Unsold</button>
+      </div>
+      <div id="pool-list" class="pool-list"></div>
+    </aside>
+  </main>
+
+  <!-- TEAM SQUAD MODAL -->
+  <div id="squad-modal" class="overlay hidden" onclick="closeSquadModal(event)">
+    <div class="squad-card">
+      <div class="squad-header">
+        <h2 id="squad-modal-title">Team Squad</h2>
+        <button class="btn-close" onclick="document.getElementById('squad-modal').classList.add('hidden')">✕</button>
+      </div>
+      <div id="squad-modal-stats" class="squad-stats"></div>
+      <div id="squad-modal-list" class="squad-list"></div>
+    </div>
+  </div>
+
+  <!-- SOLD / UNSOLD TOAST BANNER -->
+  <div id="result-banner" class="result-banner hidden"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
